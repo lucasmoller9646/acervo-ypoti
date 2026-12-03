@@ -23,7 +23,7 @@ class RegistroEnPlanilla(logging.Handler):
 
     def __init__(self, ctx):
         super().__init__(level=logging.INFO)
-        self.ctx, self.buf, self.lock = ctx, [], threading.Lock()
+        self.ctx, self.buf, self._mutex = ctx, [], threading.Lock()
         self.activo = True
         if "Log" not in ctx["sheet_ids"]:
             google.batch_update(ctx["planilla"], [{"addSheet": {"properties": {"title": "Log"}}}])
@@ -34,11 +34,11 @@ class RegistroEnPlanilla(logging.Handler):
         msg = record.getMessage()
         if record.exc_info:
             msg += "\n" + "".join(traceback.format_exception(*record.exc_info))[-1500:]
-        with self.lock:
+        with self._mutex:
             self.buf.append([dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"), record.levelname, msg[:2000]])
 
     def volcar(self):
-        with self.lock:
+        with self._mutex:
             filas, self.buf = self.buf, []
         if filas:
             try:
