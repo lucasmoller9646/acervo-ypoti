@@ -8,19 +8,57 @@ import datetime as dt
 import logging
 import os
 import sys
+import threading
 import time
+import traceback
 
-from . import config, ia, pipeline, planilla
+from . import config, google, ia, pipeline, planilla
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("acervo")
+
+
+class RegistroEnPlanilla(logging.Handler):
+    """Copia el log a la pestaña 'Log' de la planilla cada minuto (para seguir el progreso sin abrir GitHub)."""
+
+    def __init__(self, ctx):
+        super().__init__(level=logging.INFO)
+        self.ctx, self.buf, self.lock = ctx, [], threading.Lock()
+        self.activo = True
+        if "Log" not in ctx["sheet_ids"]:
+            google.batch_update(ctx["planilla"], [{"addSheet": {"properties": {"title": "Log"}}}])
+            google.escribir(ctx["planilla"], "Log!A1", [["hora (UTC)", "nivel", "mensaje"]])
+        threading.Thread(target=self._bucle, daemon=True).start()
+
+    def emit(self, record):
+        msg = record.getMessage()
+        if record.exc_info:
+            msg += "\n" + "".join(traceback.format_exception(*record.exc_info))[-1500:]
+        with self.lock:
+            self.buf.append([dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"), record.levelname, msg[:2000]])
+
+    def volcar(self):
+        with self.lock:
+            filas, self.buf = self.buf, []
+        if filas:
+            try:
+                google.agregar(self.ctx["planilla"], "Log!A1", filas, formulas=False)
+            except Exception:
+                pass
+
+    def _bucle(self):
+        while self.activo:
+            time.sleep(60)
+            self.volcar()
 
 
 def main():
     modo = (sys.argv[1] if len(sys.argv) > 1 else "completo").strip().lower()
     t0 = time.time()
     ctx = planilla.preparar()
-    log.info("Planilla: https://docs.google.com/spreadsheets/d/%s", ctx["planilla"])
+    reg = RegistroEnPlanilla(ctx)
+    logging.getLogger("acervo").addHandler(reg)
+    log.info("Inicio (%s). Planilla: https://docs.google.com/spreadsheets/d/%s", modo, ctx["planilla"])
     copiados, stats = 0, {"clasificados": 0, "heredados": 0}
     sincronizar = os.environ.get("ACERVO_SINCRONIZAR_MEGUSTA", "1") == "1"
     try:
@@ -34,6 +72,9 @@ def main():
                 log.exception("No se pudo sincronizar con la carpeta de Megusta")
         if modo in ("completo", "catalogar"):
             stats = pipeline.catalogar(ctx)
+    except Exception:
+        log.exception("La ejecución terminó con error")
+        raise
     finally:
         planilla.registrar_uso(ctx, [
             dt.datetime.now().strftime("%Y-%m-%d %H:%M"), modo, copiados, stats["clasificados"], stats["heredados"],
@@ -41,6 +82,8 @@ def main():
             round((time.time() - t0) / 60, 1),
         ])
         log.info("Fin. Uso IA: %s", ia.uso)
+        reg.activo = False
+        reg.volcar()
 
 
 if __name__ == "__main__":

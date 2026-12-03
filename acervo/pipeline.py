@@ -405,7 +405,10 @@ def catalogar(ctx):
             if f["mimeType"] == google.FOLDER or not es_media(f["mimeType"]):
                 continue
             pendientes.append((carpeta_id, f))
-    log.info("Catalogación: %d archivos por procesar", len(pendientes))
+    # fotos primero (rápidas); los videos después
+    pendientes.sort(key=lambda cf: (cf[1]["mimeType"].startswith("video/"), cf[1].get("name", "")))
+    log.info("Catalogación: %d archivos por procesar (%d videos)", len(pendientes),
+             sum(1 for _, f in pendientes if f["mimeType"].startswith("video/")))
     # ya registrados: si quedaron "pendiente de revisión" se reintentan (actualizando su fila);
     # si ya estaban clasificados (falló solo el movimiento) se mueven
     nuevos = []
@@ -435,7 +438,10 @@ def catalogar(ctx):
                 log.info("Catalogación pausada por tiempo; sigue en la próxima ejecución")
                 break
             lote = nuevos[i:i + config.LOTE]
+            t_lote = time.time()
             items = list(ex.map(lambda cf: preparar_item(cf[1], rutas), lote))
+            log.info("Lote %d-%d: preparado en %.0f s (%d videos)", i + 1, i + len(lote), time.time() - t_lote,
+                     sum(1 for it in items if it["tipo"] == "video"))
             for (c, _, fila, estado), it in zip(lote, items):
                 it["carpeta_actual"] = c
                 it["fila"] = fila

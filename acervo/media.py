@@ -64,9 +64,12 @@ def _ffmpeg_headers(token):
     return f"Authorization: Bearer {token}\r\n"
 
 
-def sondear_video(url, token, timeout=120):
+RED = ["-rw_timeout", "30000000"]  # 30 s sin respuesta de red = error (evita que un video trabe el lote)
+
+
+def sondear_video(url, token, timeout=60):
     """ffprobe por HTTP (lee solo cabeceras/índice). Devuelve dict con duración, tamaño, tags."""
-    cmd = ["ffprobe", "-v", "error", "-headers", _ffmpeg_headers(token), "-print_format", "json",
+    cmd = ["ffprobe", "-v", "error", *RED, "-headers", _ffmpeg_headers(token), "-print_format", "json",
            "-show_format", "-show_streams", url]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     if r.returncode != 0:
@@ -120,9 +123,9 @@ def gps_iso6709(s):
     return lat, lon
 
 
-def cuadro(url, token, segundo, lado, timeout=180):
+def cuadro(url, token, segundo, lado, timeout=75):
     """Extrae un cuadro en 'segundo' usando búsqueda por rangos HTTP (no descarga el video)."""
-    cmd = ["ffmpeg", "-v", "error", "-headers", _ffmpeg_headers(token), "-ss", f"{segundo:.2f}", "-i", url,
+    cmd = ["ffmpeg", "-v", "error", *RED, "-headers", _ffmpeg_headers(token), "-ss", f"{segundo:.2f}", "-i", url,
            "-frames:v", "1", "-vf", f"scale='if(gt(iw,ih),{lado},-2)':'if(gt(iw,ih),-2,{lado})'",
            "-f", "image2", "-vcodec", "mjpeg", "-q:v", "4", "pipe:1"]
     r = subprocess.run(cmd, capture_output=True, timeout=timeout)

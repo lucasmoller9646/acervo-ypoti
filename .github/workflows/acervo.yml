@@ -3,6 +3,9 @@ name: Catalogar acervo
 on:
   schedule:
     - cron: "17 */2 * * *"   # cada 2 horas
+  push:
+    branches: [main]
+    paths: ["acervo/**", "config/**", "requirements.txt", ".github/workflows/acervo.yml"]
   workflow_dispatch:
     inputs:
       modo:
@@ -12,7 +15,7 @@ on:
 
 concurrency:
   group: acervo
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   catalogar:
