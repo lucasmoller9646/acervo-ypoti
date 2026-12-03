@@ -1,0 +1,37 @@
+name: Catalogar acervo
+
+on:
+  schedule:
+    - cron: "17 */2 * * *"   # cada 2 horas
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "completo | catalogar | inventario"
+        default: completo
+        required: true
+
+concurrency:
+  group: acervo
+  cancel-in-progress: false
+
+jobs:
+  catalogar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -r requirements.txt
+      - name: Catalogar
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ACERVO_SINCRONIZAR_MEGUSTA: ${{ vars.ACERVO_SINCRONIZAR_MEGUSTA || '1' }}
+        run: python -m acervo "${{ github.event.inputs.modo || 'completo' }}"

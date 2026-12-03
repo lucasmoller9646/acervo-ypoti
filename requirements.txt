@@ -1,0 +1,8 @@
+anthropic>=0.40
+google-api-python-client>=2.100
+google-auth>=2.23
+requests>=2.31
+pillow>=10.0
+pillow-heif>=0.16
+imagehash>=4.3
+shapely>=2.0
