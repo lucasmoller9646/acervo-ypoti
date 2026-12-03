@@ -37,7 +37,8 @@ def credenciales():
                 client_id=os.environ["GOOGLE_CLIENT_ID"],
                 client_secret=os.environ["GOOGLE_CLIENT_SECRET"],
                 token_uri="https://oauth2.googleapis.com/token",
-                scopes=SCOPES,
+                # sin 'scopes': al renovar se usan exactamente los alcances concedidos en el Playground
+                # (pedir otros distintos devuelve invalid_scope). El alcance 'drive' también sirve para Sheets.
             )
         if not _creds.valid:  # google-auth ya considera un margen antes del vencimiento
             _creds.refresh(Request())
