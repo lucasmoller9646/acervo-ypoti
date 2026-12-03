@@ -26,8 +26,25 @@ def a_jpeg(img, lado):
 
 
 def imagen_desde_bytes(data, lado):
-    img = Image.open(io.BytesIO(data))
+    try:
+        img = Image.open(io.BytesIO(data))
+        img.load()
+    except Exception:
+        img = imagen_raw(data)  # DNG / CR2 sin miniatura de Drive
     return a_jpeg(img, lado)
+
+
+def imagen_raw(data):
+    """Abre un RAW (DNG, CR2): usa la vista previa JPEG incrustada; si no hay, revela a media resolución."""
+    import rawpy
+    with rawpy.imread(io.BytesIO(data)) as raw:
+        try:
+            th = raw.extract_thumb()
+            if th.format == rawpy.ThumbFormat.JPEG:
+                return Image.open(io.BytesIO(th.data))
+            return Image.fromarray(th.data)
+        except Exception:
+            return Image.fromarray(raw.postprocess(half_size=True, use_camera_wb=True, no_auto_bright=False))
 
 
 def phash(img):

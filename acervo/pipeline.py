@@ -115,8 +115,9 @@ def copiar(ctx):
 
     with ThreadPoolExecutor(max_workers=config.TRABAJADORES) as ex:
         for i in range(0, len(pendientes), 100):
-            if not queda_tiempo(margen=1800):
-                log.info("Copia pausada por tiempo; sigue en la próxima ejecución")
+            # la copia usa como máximo el 40 % de la ejecución; el resto queda para catalogar
+            if time.time() - INICIO > config.PRESUPUESTO_SEG * 0.4 or not queda_tiempo(margen=1800):
+                log.info("Copia pausada para dejar tiempo a la catalogación; sigue en la próxima ejecución")
                 break
             res = list(ex.map(uno, pendientes[i:i + 100]))
             data = [{"range": f"Inventario!I{fila}:J{fila}", "values": [[cid, est]]} for fila, cid, est in res]
@@ -280,7 +281,7 @@ def preparar_item(f, rutas):
                     gps = (loc["latitude"], loc["longitude"])
             marca, modelo = im.get("cameraMake", ""), im.get("cameraModel", "")
             mini = google.descargar_miniatura(f, config.LADO_MINIATURA)
-            if mini is None and int(f.get("size", 0)) < 40e6:
+            if mini is None and int(f.get("size", 0)) < 120e6:
                 mini = google.descargar(f["id"])
             if mini:
                 jpeg, img = media.imagen_desde_bytes(mini, config.LADO_MINIATURA)
