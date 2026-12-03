@@ -61,7 +61,8 @@ def inventario(ctx):
     google.reintentar(lambda: google.sheets().spreadsheets().values().clear(
         spreadsheetId=sid, range="Inventario!A2:J").execute())
     for i in range(0, len(filas), 5000):
-        google.escribir(sid, f"Inventario!A{2 + i}", filas[i:i + 5000])
+        # append agrega filas a la grilla (update no la amplía más allá de las 1000/5000 iniciales)
+        google.agregar(sid, "Inventario!A1", filas[i:i + 5000], formulas=False)
     unicos = [r for r in filas if not r[7]]
     gb = sum(r[4] for r in unicos) / 1000
     fotos = sum(1 for r in unicos if r[3].startswith("image/"))
