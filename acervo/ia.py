@@ -30,7 +30,7 @@ uso = {"entrada": 0, "salida": 0, "llamadas": 0, "errores": 0}
 def cliente():
     global _cliente
     if _cliente is None:
-        _cliente = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], max_retries=6)
+        _cliente = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], max_retries=4, timeout=120.0)
     return _cliente
 
 
