@@ -158,19 +158,15 @@ def _inicializar(ctx):
         ["Verticales (reels/stories)", f'=COUNTIF({col("orientacion")}{s}"vertical")'],
         ["Con logo Ypoti", f'=COUNTIF({col("logo_ypoti")}{s}"sí")'],
         ["Con rostro reconocible", f'=COUNTIF({col("rostro_reconocible")}{s}"sí")'],
-        [],
-        ["Tema principal", "Cantidad"],
+        ["Flojas (nota 2)", f'=COUNTIF({col("calidad")}{s}"floja")'],
     ]
     google.escribir(sid, "Resumen!A1", resumen, formulas=True)
-    q = (f'=QUERY(Catalogo!A:{ULTIMA}{s}"select {letra(IDX["tema_principal"])}, count({letra(IDX["codigo"])}) '
-         f'where {letra(IDX["tema_principal"])} is not null group by {letra(IDX["tema_principal"])} '
-         f'order by count({letra(IDX["codigo"])}) desc label count({letra(IDX["codigo"])}) \'\'"{s}1)')
-    google.escribir(sid, "Resumen!A13", [[q]], formulas=True)
-    q2 = q.replace(f'select {letra(IDX["tema_principal"])}', f'select {letra(IDX["estancia"])}') \
-          .replace(f'where {letra(IDX["tema_principal"])}', f'where {letra(IDX["estancia"])}') \
-          .replace(f'group by {letra(IDX["tema_principal"])}', f'group by {letra(IDX["estancia"])}')
-    google.escribir(sid, "Resumen!D12", [["Estancia", "Cantidad"]])
-    google.escribir(sid, "Resumen!D13", [[q2]], formulas=True)
+    def consulta(k, titulo):
+        c, a = letra(IDX[k]), letra(IDX["codigo"])
+        return (f'=QUERY(Catalogo!A:{ULTIMA}{s}"select {c}, count({a}) where {c} is not null group by {c} '
+                f'order by count({a}) desc label {c} \'{titulo}\', count({a}) \'Cantidad\'"{s}1)')
+    google.escribir(sid, "Resumen!A12", [[consulta("tema_principal", "Tema principal"), "", "",
+                                          consulta("estancia", "Estancia")]], formulas=True)
 
     ids = ctx["sheet_ids"]
     reqs = []
