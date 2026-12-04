@@ -414,13 +414,13 @@ def catalogar(ctx):
     nuevos = []
     for c, f in pendientes:
         if f["id"] in por_id:
-            fila, estado = por_id[f["id"]]
+            fila, estado, reg = por_id[f["id"]]
             if estado.startswith("pendiente") and "intento 3" not in estado:
                 nuevos.append((c, f, fila, estado))
             elif estado.startswith("pendiente"):
                 pass  # tres intentos fallidos: queda en su carpeta para revisión manual
             else:
-                _mover_ya_catalogado(ctx, c, f)
+                _mover_ya_catalogado(ctx, c, f, reg)
         else:
             nuevos.append((c, f, None, ""))
 
@@ -537,12 +537,17 @@ def _renombrar_mover(ctx, it):
         log.warning("No se pudo mover %s: %s", it["codigo"], str(e)[:200])
 
 
-def _mover_ya_catalogado(ctx, carpeta_id, f):
-    """Archivo con fila en la planilla que quedó en ENTRADA: lo mueve según su fila."""
+def _mover_ya_catalogado(ctx, carpeta_id, f, reg):
+    """Archivo con fila 'clasificado' que quedó en ENTRADA/importación (falló el movimiento): lo renombra,
+    le pone la descripción y lo mueve según su fila de la planilla."""
     try:
-        cod = (f.get("appProperties") or {}).get("codigo", "")
-        anio = cod.split("-")[1] if cod.count("-") == 2 else ""
-        destino = planilla.carpeta_anio(ctx, anio if anio and anio != "0000" else "")
-        google.actualizar(f["id"], agregar_padre=destino, quitar_padre=carpeta_id)
+        ia_ = _ia_desde_fila(reg)
+        fecha = str(reg.get("fecha_captura") or "")
+        it = {"codigo": reg["codigo"], "ia": ia_, "formato": str(reg.get("formato") or ""),
+              "orientacion": reg.get("orientacion", ""), "estancia": reg.get("estancia", ""),
+              "evento_carpeta": str(reg.get("evento_carpeta", "")).lstrip("'")}
+        destino = ctx["descarte"] if reg.get("calidad") == "descartar" else planilla.carpeta_anio(ctx, fecha[:4])
+        google.actualizar(f["id"], {"name": nombre_nuevo(it), "description": descripcion_drive(it)},
+                          agregar_padre=destino, quitar_padre=carpeta_id)
     except Exception as e:
         log.warning("No se pudo mover %s: %s", f.get("name"), str(e)[:200])

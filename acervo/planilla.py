@@ -145,11 +145,11 @@ def _inicializar(ctx):
             filas.append([c[1], "automático" if c[2] == "auto" else "manual", "", ""])
     google.escribir(sid, "Vocabulario!A1", filas)
     # Resumen con fórmulas
-    col = lambda k: f"Catalogo!{letra(IDX[k])}2:{letra(IDX[k])}"
+    col = lambda k: f"Catalogo!{letra(IDX[k])}:{letra(IDX[k])}"
     s = sep
     resumen = [
         ["Indicador", "Valor"],
-        ["Archivos catalogados", f"=COUNTA({col('codigo')})"],
+        ["Archivos catalogados", f"=COUNTA({col('codigo')})-1"],
         ["Fotos", f'=COUNTIF({col("tipo")}{s}"foto")'],
         ["Videos", f'=COUNTIF({col("tipo")}{s}"video")'],
         ["Destacadas", f'=COUNTIF({col("calidad")}{s}"destacada")'],
@@ -162,9 +162,9 @@ def _inicializar(ctx):
         ["Tema principal", "Cantidad"],
     ]
     google.escribir(sid, "Resumen!A1", resumen, formulas=True)
-    q = (f'=QUERY(Catalogo!A2:{ULTIMA}{s}"select {letra(IDX["tema_principal"])}, count({letra(IDX["codigo"])}) '
+    q = (f'=QUERY(Catalogo!A:{ULTIMA}{s}"select {letra(IDX["tema_principal"])}, count({letra(IDX["codigo"])}) '
          f'where {letra(IDX["tema_principal"])} is not null group by {letra(IDX["tema_principal"])} '
-         f'order by count({letra(IDX["codigo"])}) desc label count({letra(IDX["codigo"])}) \'\'"{s}0)')
+         f'order by count({letra(IDX["codigo"])}) desc label count({letra(IDX["codigo"])}) \'\'"{s}1)')
     google.escribir(sid, "Resumen!A13", [[q]], formulas=True)
     q2 = q.replace(f'select {letra(IDX["tema_principal"])}', f'select {letra(IDX["estancia"])}') \
           .replace(f'where {letra(IDX["tema_principal"])}', f'where {letra(IDX["estancia"])}') \
@@ -206,7 +206,7 @@ def leer_catalogo(ctx):
             # la planilla devuelve fechas como número de serie
             reg["fecha_captura"] = (dt.date(1899, 12, 30) + dt.timedelta(days=int(reg["fecha_captura"]))).isoformat()
         if reg["file_id"]:
-            por_id[reg["file_id"]] = (i + 2, str(reg["estado"]))
+            por_id[reg["file_id"]] = (i + 2, str(reg["estado"]), reg)
         if reg["phash"] and not reg["clasificacion_heredada_de"] and reg["tipo"] == "foto" and reg["tema_principal"]:
             lideres.append(reg)
     return por_id, lideres

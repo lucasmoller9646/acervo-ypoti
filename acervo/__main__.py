@@ -30,7 +30,22 @@ class RegistroEnPlanilla(logging.Handler):
             google.escribir(ctx["planilla"], "Log!A1", [["hora (UTC)", "nivel", "mensaje"]])
         threading.Thread(target=self._bucle, daemon=True).start()
 
+    def vigilar(self, minutos=25):
+        """Si no hay ninguna línea de log en 'minutos', algo quedó colgado: registra y termina el proceso
+        para que la próxima ejecución programada continúe."""
+        self.ultimo = time.time()
+
+        def bucle():
+            while self.activo:
+                time.sleep(30)
+                if time.time() - self.ultimo > minutos * 60:
+                    log.error("Sin progreso durante %d minutos; se termina la ejecución para reintentar", minutos)
+                    self.volcar()
+                    os._exit(3)
+        threading.Thread(target=bucle, daemon=True).start()
+
     def emit(self, record):
+        self.ultimo = time.time()
         msg = record.getMessage()
         if record.exc_info:
             msg += "\n" + "".join(traceback.format_exception(*record.exc_info))[-1500:]
@@ -58,6 +73,7 @@ def main():
     ctx = planilla.preparar()
     reg = RegistroEnPlanilla(ctx)
     logging.getLogger("acervo").addHandler(reg)
+    reg.vigilar()
     log.info("Inicio (%s). Planilla: https://docs.google.com/spreadsheets/d/%s", modo, ctx["planilla"])
     copiados, stats = 0, {"clasificados": 0, "heredados": 0}
     sincronizar = os.environ.get("ACERVO_SINCRONIZAR_MEGUSTA", "1") == "1"

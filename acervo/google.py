@@ -2,6 +2,8 @@
 import os
 import time
 import random
+import socket
+import ssl
 import threading
 
 import requests
@@ -22,6 +24,9 @@ CAMPOS_ARCHIVO = (
     "id,name,mimeType,size,md5Checksum,createdTime,modifiedTime,parents,description,appProperties,"
     "thumbnailLink,hasThumbnail,imageMediaMetadata,videoMediaMetadata,fileExtension,webViewLink"
 )
+
+# ninguna llamada de red puede quedar colgada para siempre (httplib2 no trae timeout por defecto)
+socket.setdefaulttimeout(180)
 
 _lock = threading.Lock()
 _creds = None
@@ -79,7 +84,11 @@ def reintentar(fn, intentos=6):
                 time.sleep(min(60, (2 ** i) + random.random()))
                 continue
             raise
-        except (requests.ConnectionError, TimeoutError, ConnectionResetError):
+        except (requests.ConnectionError, requests.Timeout, OSError, ssl.SSLError):
+            # Broken pipe / SSL EOF: la conexión keep-alive quedó vieja; se descarta el cliente del hilo
+            for attr in ("drive", "sheets"):
+                if hasattr(_local, attr):
+                    delattr(_local, attr)
             if i < intentos - 1:
                 time.sleep(min(60, (2 ** i) + random.random()))
                 continue
